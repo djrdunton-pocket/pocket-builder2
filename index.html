@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Pocket Builder – Construction Management</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700;900&family=DM+Mono:wght@500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body,#root{min-height:100%;font-family:'DM Sans','Segoe UI',sans-serif}
+body{background:#0b0e16;color:#dde3ef;-webkit-font-smoothing:antialiased}
+input,select,button,textarea{font-family:inherit}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:#0b0e16}
+::-webkit-scrollbar-thumb{background:#232c3d;border-radius:3px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useMemo,useRef,useEffect,createContext,useContext}=React;
+
+const BRAND={name:"Pocket Builder",tagline:"Construction management in your pocket",email:"hello@pocketbuilder.co.uk",phone:"0800 123 4567",address:"12 Construction House, London, EC2A 1AA"};
+const TRADE_RATES={"Groundwork & Foundations":85,"Structural Steelwork":120,"Brickwork & Blockwork":75,"Carpentry & Joinery":65,"Roofing":90,"Plumbing":80,"Electrical":78,"Plastering":55,"Tiling":60,"Decorating & Painting":45,"Flooring":50,"Kitchen Fit-out":70,"Bathroom Fit-out":70,"External Works":65,"Scaffolding":40};
+const STATUS_META={"Not Started":{color:"#64748b",bg:"#1e293b"},"In Progress":{color:"#3b82f6",bg:"#1e3a5f"},"Complete":{color:"#22c55e",bg:"#14532d"},"On Hold":{color:"#f59e0b",bg:"#451a03"},"Issue":{color:"#ef4444",bg:"#450a0a"}};
+const DOC_COLORS={Legal:"#a78bfa",Design:"#38bdf8",Finance:"#34d399",Programme:"#f59e0b",Report:"#fb7185",Contract:"#f0a500"};
+const PLANS=[
+  {id:"starter",name:"Starter",price:29,color:"#38bdf8",features:["Up to 3 active projects","Client portal access","Document repository (5 GB)","Basic messaging","Cost estimator","Email support"],cta:"Start free trial"},
+  {id:"pro",name:"Pro",price:79,color:"#f0a500",popular:true,features:["Unlimited projects","Client portal + e-signing","Document repository (50 GB)","Full messenger + file sharing","Advanced timeline & dependencies","Holiday & availability calendar","Priority support"],cta:"Start free trial"},
+  {id:"enterprise",name:"Enterprise",price:199,color:"#a78bfa",features:["Everything in Pro","Multiple builder accounts","Custom branding","API access","Dedicated account manager","SLA guarantee","Custom integrations"],cta:"Contact sales"}
+];
+const USERS=[
+  {id:1,name:"James Hartley",email:"james@pocketbuilder.co.uk",role:"admin",phone:"07700 900123"},
+  {id:2,name:"Sarah Mitchell",email:"sarah@buildright.co.uk",role:"builder",phone:"07700 900456"},
+  {id:3,name:"Mr & Mrs Johnson",email:"johnson@example.com",role:"client",phone:"07700 900789"}
+];
+const INITIAL={
+  name:"4 Bed Detached New Build",client:"Mr & Mrs Johnson",clientEmail:"johnson@example.com",
+  clientPhone:"07700 900789",builderName:"Sarah Mitchell",builderPhone:"07700 900456",
+  address:"12 Maple Drive, Guildford, Surrey",startDate:"2025-05-01",endDate:"2025-11-30",
+  overhead:12,contingency:8,vatRate:20,
+  labourItems:[
+    {id:1,trade:"Groundwork & Foundations",days:12,workers:3},{id:2,trade:"Brickwork & Blockwork",days:20,workers:4},
+    {id:3,trade:"Carpentry & Joinery",days:15,workers:2},{id:4,trade:"Roofing",days:8,workers:3},
+    {id:5,trade:"Plumbing",days:10,workers:2},{id:6,trade:"Electrical",days:10,workers:2}
+  ],
+  materialItems:[
+    {id:1,name:"Concrete (m³)",qty:45,unitCost:120},{id:2,name:"Bricks (1000)",qty:22,unitCost:480},
+    {id:3,name:"Timber (m³)",qty:8,unitCost:650},{id:4,name:"Roofing Tiles (m²)",qty:180,unitCost:35},
+    {id:5,name:"Insulation (m²)",qty:320,unitCost:18}
+  ],
+  phases:[
+    {id:"ph1",name:"Groundworks",color:"#38bdf8",dependsOn:[],tasks:[
+      {id:1,title:"Site clearance & excavation",status:"Complete",assignee:"Team A",due:"2025-05-14"},
+      {id:2,title:"Foundations & drainage",status:"Complete",assignee:"Team A",due:"2025-05-28"}
+    ]},
+    {id:"ph2",name:"Structure",color:"#a78bfa",dependsOn:["ph1"],tasks:[
+      {id:3,title:"Ground floor slab",status:"In Progress",assignee:"Team B",due:"2025-06-10"},
+      {id:4,title:"External brickwork",status:"In Progress",assignee:"Team B",due:"2025-07-20"},
+      {id:5,title:"Internal block work",status:"Not Started",assignee:"Team B",due:"2025-07-30"}
+    ]},
+    {id:"ph3",name:"Roofing",color:"#f59e0b",dependsOn:["ph2"],tasks:[
+      {id:6,title:"Roof structure & tiling",status:"Not Started",assignee:"Team C",due:"2025-08-20"}
+    ]},
+    {id:"ph4",name:"First Fix",color:"#22c55e",dependsOn:["ph3"],tasks:[
+      {id:7,title:"First fix plumbing",status:"Not Started",assignee:"Team D",due:"2025-09-01"},
+      {id:8,title:"First fix electrical",status:"Not Started",assignee:"Team E",due:"2025-09-01"}
+    ]},
+    {id:"ph5",name:"Second Fix",color:"#fb7185",dependsOn:["ph4"],tasks:[
+      {id:9,title:"Plastering throughout",status:"Not Started",assignee:"Team F",due:"2025-10-01"},
+      {id:10,title:"Kitchen & bathroom fit-out",status:"Not Started",assignee:"Team G",due:"2025-10-20"}
+    ]},
+    {id:"ph6",name:"Finishing",color:"#34d399",dependsOn:["ph5"],tasks:[
+      {id:11,title:"Decorating",status:"Not Started",assignee:"Team H",due:"2025-11-10"},
+      {id:12,title:"External landscaping",status:"Not Started",assignee:"Team I",due:"2025-11-28"}
+    ]}
+  ],
+  documents:[
+    {id:1,name:"Planning Permission",type:"Legal",date:"2025-01-15",size:"2.4 MB",signed:true,signedBy:"James Hartley",signedDate:"2025-01-20"},
+    {id:2,name:"Building Regulations Approval",type:"Legal",date:"2025-02-01",size:"1.1 MB",signed:true,signedBy:"James Hartley",signedDate:"2025-02-05"},
+    {id:3,name:"Architectural Drawings – Rev C",type:"Design",date:"2025-02-20",size:"8.7 MB",signed:false},
+    {id:4,name:"Main Build Contract",type:"Contract",date:"2025-03-01",size:"540 KB",signed:false,requiresSignature:true},
+    {id:5,name:"Project Programme",type:"Programme",date:"2025-04-01",size:"512 KB",signed:false},
+    {id:6,name:"Cost Schedule v1",type:"Finance",date:"2025-04-10",size:"340 KB",signed:false}
+  ],
+  messages:[
+    {id:1,sender:"builder",senderName:"Sarah Mitchell",text:"Hi! Just confirming the site start is Monday 5th May. We'll be on site by 7:30am.",ts:"2025-04-28T09:14:00",read:true},
+    {id:2,sender:"client",senderName:"Mr Johnson",text:"Great, thanks Sarah. Will there be parking available for your team?",ts:"2025-04-28T10:02:00",read:true},
+    {id:3,sender:"builder",senderName:"Sarah Mitchell",text:"Yes, we'll use the front drive. I'll also send over the site rules document today.",ts:"2025-04-28T10:15:00",read:true},
+    {id:4,sender:"client",senderName:"Mr Johnson",text:"Perfect. Also — can we review the kitchen spec before second fix starts?",ts:"2025-04-29T14:30:00",read:false}
+  ],
+  holidays:[
+    {id:1,party:"builder",label:"Bank Holiday – May Day",start:"2025-05-05",end:"2025-05-05"},
+    {id:2,party:"builder",label:"Summer Shutdown",start:"2025-08-04",end:"2025-08-08"},
+    {id:3,party:"client",label:"Family Holiday",start:"2025-07-14",end:"2025-07-25"},
+    {id:4,party:"both",label:"Christmas Shutdown",start:"2025-12-22",end:"2026-01-02"}
+  ],
+  contacts:{
+    builder:{name:"Sarah Mitchell",company:"BuildRight Ltd",phone:"07700 900456",email:"sarah@buildright.co.uk",address:"45 Trade Street, Guildford",role:"Main Contractor"},
+    client:{name:"Mr & Mrs Johnson",phone:"07700 900789",email:"johnson@example.com",address:"12 Maple Drive, Guildford",role:"Client"},
+    architect:{name:"David Chen",company:"Chen Architects",phone:"07700 900111",email:"david@chenarchitects.co.uk",address:"10 Design Quarter, London",role:"Architect"},
+    structural:{name:"Emma Walsh",company:"Walsh Structural",phone:"07700 900222",email:"emma@walshstructural.co.uk",address:"8 Engineer Row, Surrey",role:"Structural Engineer"}
+  }
+};
+
+const fmt=n=>"£"+Math.round(n).toLocaleString("en-GB");
+function calcCosts(p){
+  const labour=p.labourItems.reduce((s,i)=>s+(TRADE_RATES[i.trade]||65)*i.days*i.workers*8,0);
+  const materials=p.materialItems.reduce((s,i)=>s+i.qty*i.unitCost,0);
+  const sub=labour+materials,oh=sub*(p.overhead/100),cont=(sub+oh)*(p.contingency/100),net=sub+oh+cont,vat=net*(p.vatRate/100);
+  return{labour,materials,sub,oh,cont,net,vat,total:net+vat};
+}
+
+const S={bg:"#0b0e16",surface:"#111520",card:"#161b28",border:"#232c3d",accent:"#f0a500",text:"#dde3ef",muted:"#5a6a82",green:"#22c55e",blue:"#3b82f6",red:"#ef4444"};
+
+const Card=({children,style:s={}})=><div style={{background:S.card,border:`1px solid ${S.border}`,borderRadius:10,padding:18,...s}}>{children}</div>;
+const Stat=({label,value,sub,color=S.accent})=><div style={{background:S.surface,border:`1px solid ${S.border}`,borderRadius:10,padding:"14px 18px"}}><div style={{fontSize:10,color:S.muted,fontWeight:700,letterSpacing:"0.1em",textTransform:"uppercase",marginBottom:5}}>{label}</div><div style={{fontSize:22,fontWeight:900,color,fontFamily:"monospace",lineHeight:1}}>{value}</div>{sub&&<div style={{fontSize:11,color:S.muted,marginTop:5}}>{sub}</div>}</div>;
+const Tag=({children,color,bg})=><span style={{fontSize:10,fontWeight:700,letterSpacing:"0.05em",padding:"3px 9px",borderRadius:20,whiteSpace:"nowrap",color,background:bg||color+"22",border:`1px solid ${color}44`}}>{children}</span>;
+const Bar=({pct,color=S.accent,h=6})=><div style={{background:"#0b0e16",borderRadius:h,height:h,overflow:"hidden"}}><div style={{width:`${Math.min(pct,100)}%`,height:"100%",background:color,borderRadius:h}}/></div>;
+const Btn=({children,onClick,variant="ghost",small,disabled,style:s={}})=><button onClick={onClick} disabled={disabled} style={{padding:small?"4px 10px":"8px 18px",background:variant==="primary"?S.accent:S.surface,color:variant==="primary"?"#0b0e16":S.text,border:`1px solid ${variant==="primary"?S.accent:S.border}`,borderRadius:8,fontWeight:700,fontSize:small?11:13,cursor:disabled?"not-allowed":"pointer",whiteSpace:"nowrap",opacity:disabled?0.5:1,...s}}>{children}</button>;
+const XBtn=({onClick})=><button onClick={onClick} style={{background:"none",border:"none",color:S.red,cursor:"pointer",fontSize:18,lineHeight:1,padding:"0 4px"}}>×</button>;
+const SHead=({children,color=S.accent,action})=><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}><span style={{fontSize:11,fontWeight:800,letterSpacing:"0.1em",textTransform:"uppercase",color}}>{children}</span>{action}</div>;
+const Avatar=({initials,color=S.accent,size=34})=><div style={{width:size,height:size,borderRadius:"50%",background:color+"33",border:`2px solid ${color}66`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:size*0.35,fontWeight:800,color,flexShrink:0}}>{initials}</div>;
+const Badge=({count})=>count>0?<span style={{background:S.red,color:"#fff",borderRadius:"50%",width:16,height:16,fontSize:10,fontWeight:800,display:"inline-flex",alignItems:"center",justifyContent:"center",marginLeft:4}}>{count>9?"9+":count}</span>:null;
+const Modal=({title,onClose,children,width=500})=><div style={{position:"fixed",inset:0,background:"#000a",zIndex:1000,display:"flex",alignItems:"center",justifyContent:"center",padding:20}} onClick={onClose}><div onClick={e=>e.stopPropagation()} style={{background:S.card,border:`1px solid ${S.border}`,borderRadius:14,width:"100%",maxWidth:width,padding:24,maxHeight:"90vh",overflowY:"auto"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20}}><span style={{fontWeight:800,fontSize:16,color:S.text}}>{title}</span><XBtn onClick={onClose}/></div>{children}</div></div>;
+const Inp=({label,value,onChange,type="text",readOnly})=><div><label style={{display:"block",fontSize:10,color:S.muted,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:5}}>{label}</label>{readOnly?<div style={{fontSize:14,color:S.text,fontWeight:600,padding:"8px 0"}}>{value}</div>:<input type={type} value={value||""} onChange={e=>onChange(e.target.value)} style={{width:"100%",background:S.surface,border:`1px solid ${S.border}`,borderRadius:8,padding:"8px 11px",color:S.text,fontSize:14,outline:"none",boxSizing:"border-box"}}/>}</div>;
+
+const Ctx=createContext(null);
+function AppProvider({children}){
+  const[user,setUser]=useState(null);
+  const[proj,setProj]=useState(INITIAL);
+  const[page,setPage]=useState("marketing");
+  const login=email=>{const u=USERS.find(u=>u.email===email);if(u){setUser(u);setPage("app");return{success:true}}return{success:false,error:"Email not found. Use a demo account below."}};
+  const logout=()=>{setUser(null);setPage("marketing")};
+  const sendMsg=text=>setProj(p=>({...p,messages:[...p.messages,{id:Date.now(),sender:user?.role==="client"?"client":"builder",senderName:user?.name||"Builder",text,ts:new Date().toISOString(),read:false}]}));
+  const addHol=h=>setProj(p=>({...p,holidays:[...p.holidays,{...h,id:Date.now()}]}));
+  const remHol=id=>setProj(p=>({...p,holidays:p.holidays.filter(h=>h.id!==id)}));
+  const signDoc=id=>setProj(p=>({...p,documents:p.documents.map(d=>d.id===id?{...d,signed:true,signedBy:user?.name,signedDate:new Date().toISOString().slice(0,10)}:d)}));
+  const unread=useMemo(()=>proj.messages.filter(m=>user?.role==="client"?m.sender==="builder"&&!m.read:m.sender==="client"&&!m.read).length,[proj.messages,user]);
+  return<Ctx.Provider value={{user,login,logout,proj,setProj,page,setPage,sendMsg,addHol,remHol,signDoc,unread}}>{children}</Ctx.Provider>;
+}
+const useApp=()=>useContext(Ctx);
+
+function Marketing(){
+  const{setPage}=useApp();
+  return<div style={{background:S.bg,minHeight:"100vh"}}>
+    <nav style={{position:"sticky",top:0,zIndex:100,background:S.bg+"f0",borderBottom:`1px solid ${S.border}`,padding:"0 24px",display:"flex",alignItems:"center",justifyContent:"space-between",height:58}}>
+      <div style={{display:"flex",alignItems:"center",gap:10}}><div style={{width:32,height:32,background:S.accent,borderRadius:8,display:"flex",alignItems:"center",justifyContent:"center",fontSize:16}}>🏗</div><span style={{fontWeight:900,fontSize:18,color:S.text}}>{BRAND.name}</span></div>
+      <div style={{display:"flex",gap:8}}><button onClick={()=>setPage("login")} style={{padding:"7px 16px",background:S.surface,color:S.text,border:`1px solid ${S.border}`,borderRadius:8,fontWeight:700,fontSize:13,cursor:"pointer"}}>Sign In</button><button onClick={()=>setPage("login")} style={{padding:"7px 16px",background:S.accent,color:"#0b0e16",border:"none",borderRadius:8,fontWeight:700,fontSize:13,cursor:"pointer"}}>Get Started Free</button></div>
+    </nav>
+    <section style={{padding:"90px 24px 70px",textAlign:"center",maxWidth:720,margin:"0 auto"}}>
+      <div style={{display:"inline-block",fontSize:11,fontWeight:700,letterSpacing:"0.1em",textTransform:"uppercase",color:S.accent,background:S.accent+"18",border:`1px solid ${S.accent}44`,borderRadius:20,padding:"4px 14px",marginBottom:22}}>Built for UK builders & clients</div>
+      <h1 style={{fontSize:46,fontWeight:900,color:S.text,letterSpacing:"-0.04em",lineHeight:1.1,margin:"0 0 18px"}}>Construction management<br/><span style={{color:S.accent}}>in your pocket</span></h1>
+      <p style={{fontSize:16,color:S.muted,lineHeight:1.7,maxWidth:520,margin:"0 auto 32px"}}>Estimates, timelines, e-signed contracts, instant messaging, and a professional client portal — all in one place.</p>
+      <div style={{display:"flex",gap:12,justifyContent:"center",flexWrap:"wrap"}}><button onClick={()=>setPage("login")} style={{padding:"12px 26px",background:S.accent,color:"#0b0e16",border:"none",borderRadius:10,fontWeight:800,fontSize:15,cursor:"pointer"}}>Start 14-day free trial →</button><button onClick={()=>setPage("login")} style={{padding:"12px 26px",background:S.surface,color:S.text,border:`1px solid ${S.border}`,borderRadius:10,fontWeight:700,fontSize:15,cursor:"pointer"}}>View live demo</button></div>
+      <div style={{marginTop:14,fontSize:12,color:S.muted}}>No credit card required · Cancel anytime</div>
+    </section>
+    <section style={{padding:"50px 24px",maxWidth:1060,margin:"0 auto"}}>
+      <div style={{textAlign:"center",marginBottom:36}}><h2 style={{fontSize:28,fontWeight:900,color:S.text,margin:"0 0 8px"}}>Everything in one tool</h2><p style={{color:S.muted,fontSize:14}}>Built for domestic construction — extensions, new builds, renovations, conversions.</p></div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12}}>
+        {[["💬","Instant Messaging","Direct builder-to-client chat with full history and timestamps."],["📅","Timeline & Gantt","Phase-based Gantt with dependency locking between phases."],["📁","Document Repository","Upload and e-sign contracts and drawings directly in the portal."],["🏖","Holiday Planner","Log absences for builder and client — shown on the Gantt."],["💷","Cost Estimator","Labour by trade, materials, overhead, contingency and VAT."],["👤","Client Portal","Clients see progress and documents. Costs stay private."],["📞","Contact Directory","Builder, client, architect, engineer — all in one place."],["🔐","Role-Based Access","Admin, builder, and client roles with separate views."]].map(([ic,ti,de])=><div key={ti} style={{background:S.card,border:`1px solid ${S.border}`,borderRadius:12,padding:"18px 16px"}}><div style={{fontSize:24,marginBottom:8}}>{ic}</div><div style={{fontWeight:800,fontSize:13,color:S.text,marginBottom:5}}>{ti}</div><div style={{fontSize:12,color:S.muted,lineHeight:1.6}}>{de}</div></div>)}
+      </div>
+    </section>
+    <section style={{padding:"50px 24px",background:S.surface,borderTop:`1px solid ${S.border}`}}>
+      <div style={{maxWidth:940,margin:"0 auto"}}>
+        <div style={{textAlign:"center",marginBottom:36}}><h2 style={{fontSize:28,fontWeight:900,color:S.text,margin:"0 0 8px"}}>Simple, honest pricing</h2><p style={{color:S.muted,fontSize:14}}>14-day free trial on all plans. No credit card required.</p></div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(230px,1fr))",gap:14}}>
+          {PLANS.map(plan=><div key={plan.id} style={{background:S.card,border:`2px solid ${plan.popular?plan.color:S.border}`,borderRadius:14,padding:22,position:"relative"}}>
+            {plan.popular&&<div style={{position:"absolute",top:-12,left:"50%",transform:"translateX(-50%)",background:plan.color,color:"#0b0e16",fontSize:10,fontWeight:800,padding:"3px 12px",borderRadius:20,whiteSpace:"nowrap"}}>MOST POPULAR</div>}
+            <div style={{fontSize:11,fontWeight:700,color:plan.color,textTransform:"uppercase",letterSpacing:"0.1em",marginBottom:7}}>{plan.name}</div>
+            <div style={{display:"flex",alignItems:"baseline",gap:4,marginBottom:16}}><span style={{fontSize:34,fontWeight:900,color:S.text,fontFamily:"monospace"}}>£{plan.price}</span><span style={{fontSize:12,color:S.muted}}>/month</span></div>
+            <div style={{display:"flex",flexDirection:"column",gap:7,marginBottom:18}}>{plan.features.map(f=><div key={f} style={{display:"flex",gap:7,fontSize:12}}><span style={{color:plan.color,flexShrink:0}}>✓</span><span style={{color:S.muted}}>{f}</span></div>)}</div>
+            <button onClick={()=>setPage("login")} style={{width:"100%",padding:"9px 0",background:plan.popular?plan.color:S.surface,color:plan.popular?"#0b0e16":S.text,border:`1px solid ${plan.popular?plan.color:S.border}`,borderRadius:8,fontWeight:700,fontSize:13,cursor:"pointer"}}>{plan.cta}</button>
+          </div>)}
+        </div>
+      </div>
+    </section>
+    <section style={{padding:"50px 24px",maxWidth:700,margin:"0 auto",textAlign:"center"}}>
+      <h2 style={{fontSize:28,fontWeight:900,color:S.text,marginBottom:8}}>Get in touch</h2>
+      <p style={{color:S.muted,marginBottom:32,fontSize:14}}>We're a small team and we read every message.</p>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))",gap:12}}>
+        {[["✉️","Email",BRAND.email],["📞","Phone",BRAND.phone],["📍","Address",BRAND.address]].map(([ic,lb,vl])=><div key={lb} style={{background:S.card,border:`1px solid ${S.border}`,borderRadius:12,padding:"16px"}}><div style={{fontSize:22,marginBottom:7}}>{ic}</div><div style={{fontSize:10,color:S.muted,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:4}}>{lb}</div><div style={{fontSize:12,color:S.text,fontWeight:600}}>{vl}</div></div>)}
+      </div>
+    </section>
+    <footer style={{borderTop:`1px solid ${S.border}`,padding:"18px 24px",textAlign:"center"}}><div style={{fontSize:11,color:S.muted}}>© {new Date().getFullYear()} {BRAND.name} Ltd · Registered in England & Wales</div></footer>
+  </div>;
+}
+
+function Login(){
+  const{login,setPage}=useApp();
+  const[email,setEmail]=useState("");const[pass,setPass]=useState("");const[err,setErr]=useState("");const[loading,setLoading]=useState(false);
+  const go=()=>{if(!email){setErr("Please enter your email.");return}setLoading(true);const r=login(email,pass);if(!r.success)setErr(r.error);setLoading(false)};
+  return<div style={{minHeight:"100vh",background:S.bg,display:"flex",alignItems:"center",justifyContent:"center",padding:20}}>
+    <div style={{width:"100%",maxWidth:400}}>
+      <div style={{textAlign:"center",marginBottom:28}}><div style={{width:50,height:50,background:S.accent,borderRadius:12,display:"flex",alignItems:"center",justifyContent:"center",fontSize:24,margin:"0 auto 10px"}}>🏗</div><div style={{fontSize:22,fontWeight:900,color:S.text}}>{BRAND.name}</div><div style={{fontSize:12,color:S.muted,marginTop:3}}>{BRAND.tagline}</div></div>
+      <div style={{background:S.card,border:`1px solid ${S.border}`,borderRadius:14,padding:24}}>
+        {[["Email",email,setEmail,"email"],["Password",pass,setPass,"password"]].map(([lb,vl,sv,ty])=><div key={lb} style={{marginBottom:14}}><label style={{display:"block",fontSize:10,color:S.muted,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.08em",marginBottom:5}}>{lb}</label><input type={ty} value={vl} onChange={e=>{sv(e.target.value);setErr("")}} onKeyDown={e=>e.key==="Enter"&&go()} style={{width:"100%",background:S.surface,border:`1px solid ${S.border}`,borderRadius:8,padding:"10px 13px",color:S.text,fontSize:14,outline:"none",boxSizing:"border-box"}}/></div>)}
+        {err&&<div style={{color:S.red,fontSize:12,marginBottom:12,padding:"8px 12px",background:S.red+"15",borderRadius:7,border:`1px solid ${S.red}33`}}>{err}</div>}
+        <Btn variant="primary" onClick={go} disabled={loading} style={{width:"100%",padding:"11px 0",fontSize:14}}>{loading?"Signing in…":"Sign In →"}</Btn>
+        <div style={{marginTop:12,textAlign:"center"}}><button onClick={()=>setPage("marketing")} style={{background:"none",border:"none",color:S.muted,cursor:"pointer",fontSize:12}}>← Back to website</button></div>
+      </div>
+      <div style={{marginTop:16,background:S.surface,border:`1px solid ${S.border}`,borderRadius:12,padding:16}}>
+        <div style={{fontSize:10,color:S.muted,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.1em",marginBottom:10}}>🧪 Demo Accounts — click to login instantly</div>
+        {USERS.map(u=>{const rc=u.role==="admin"?"#a78bfa":u.role==="builder"?S.accent:S.blue;return<button key={u.id} onClick={()=>login(u.email,"demo")} style={{display:"flex",justifyContent:"space-between",alignItems:"center",background:S.card,border:`1px solid ${S.border}`,borderRadius:8,padding:"8px 12px",cursor:"pointer",width:"100%",marginBottom:5}}><div style={{textAlign:"left"}}><div style={{fontSize:12,fontWeight:700,color:S.text}}>{u.name}</div><div style={{fontSize:11,color:S.muted}}>{u.email}</div></div><span style={{fontSize:10,fontWeight:700,padding:"2px 8px",borderRadius:20,color:rc,background:rc+"22",border:`1px solid ${rc}44`}}>{u.role}</span></button>})}
+      </div>
+    </div>
+  </div>;
+}
+
+function InfoView({isClient}){
+  const{proj,setProj}=useApp();const set=(k,v)=>setProj(p=>({...p,[k]:v}));
+  return<Card><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>{[["Project Name","name"],["Client Name","client"],["Client Email","clientEmail","email"],["Site Address","address"],["Start Date","startDate","date"],["Completion Date","endDate","date"]].map(([lb,k,ty="text"])=><Inp key={k} label={lb} value={proj[k]} onChange={v=>set(k,v)} type={ty} readOnly={isClient}/>)}</div></Card>;
+}
+
+function EstimateView(){
+  const{proj,setProj}=useApp();const costs=useMemo(()=>calcCosts(proj),[proj]);
+  const updL=(id,f,v)=>setProj(p=>({...p,labourItems:p.labourItems.map(i=>i.id===id?{...i,[f]:f==="trade"?v:Number(v)}:i)}));
+  const addL=()=>setProj(p=>({...p,labourItems:[...p.labourItems,{id:Date.now(),trade:"Carpentry & Joinery",days:5,workers:1}]}));
+  const delL=id=>setProj(p=>({...p,labourItems:p.labourItems.filter(i=>i.id!==id)}));
+  const updM=(id,f,v)=>setProj(p=>({...p,materialItems:p.materialItems.map(i=>i.id===id?{...i,[f]:f==="name"?v:Number(v)}:i)}));
+  const addM=()=>setProj(p=>({...p,materialItems:[...p.materialItems,{id:Date.now(),name:"New Item",qty:1,unitCost:100}]}));
+  const delM=id=>setProj(p=>({...p,materialItems:p.materialItems.filter(i=>i.id!==id)}));
+  const ni=(val,onChange,w=60)=><input type="number" value={val} onChange={e=>onChange(e.target.value)} style={{width:w,background:S.surface,border:`1px solid ${S.border}`,borderRadius:6,padding:"4px 8px",color:S.text,fontSize:12,outline:"none"}}/>;
+  const th=t=><th style={{textAlign:"left",padding:"4px 8px",fontSize:10,color:S.muted,fontWeight:700,textTransform:"uppercase"}}>{t}</th>;
+  const td=(ch,ex={})=><td style={{padding:"7px 8px",...ex}}>{ch}</td>;
+  return<div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10,marginBottom:18}}>
+      <Stat label="Labour" value={fmt(costs.labour)} sub={`${proj.labourItems.length} trades`} color="#38bdf8"/>
+      <Stat label="Materials" value={fmt(costs.materials)} sub={`${proj.materialItems.length} items`} color="#a78bfa"/>
+      <Stat label="OH+Cont." value={fmt(costs.oh+costs.cont)} sub={`${proj.overhead}%+${proj.contingency}%`} color="#f59e0b"/>
+      <Stat label="Net ex-VAT" value={fmt(costs.net)} color="#34d399"/>
+      <Stat label="TOTAL inc VAT" value={fmt(costs.total)} sub={`VAT ${fmt(costs.vat)}`} color={S.accent}/>
+    </div>
+    <Card style={{marginBottom:14}}><SHead>Project Rates</SHead><div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:12}}>{[["Overhead %","overhead"],["Contingency %","contingency"],["VAT %","vatRate"]].map(([lb,k])=><div key={k}><div style={{fontSize:10,color:S.muted,fontWeight:700,textTransform:"uppercase",marginBottom:5}}>{lb}</div><input type="number" value={proj[k]} onChange={e=>setProj(p=>({...p,[k]:Number(e.target.value)}))} style={{width:"100%",background:S.surface,border:`1px solid ${S.border}`,borderRadius:8,padding:"7px 10px",color:S.accent,fontSize:18,fontWeight:900,boxSizing:"border-box",outline:"none"}}/></div>)}</div></Card>
+    <Card style={{marginBottom:14}}><SHead color="#38bdf8" action={<Btn small onClick={addL}>+ Add Trade</Btn>}>Labour Costs</SHead><div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}><thead><tr>{[th("Trade"),th("Rate/hr"),th("Days"),th("Workers"),th("Subtotal"),th("")]}</tr></thead><tbody>{proj.labourItems.map(item=>{const rate=TRADE_RATES[item.trade]||65;return<tr key={item.id} style={{borderTop:`1px solid ${S.border}`}}>{td(<select value={item.trade} onChange={e=>updL(item.id,"trade",e.target.value)} style={{background:S.surface,border:`1px solid ${S.border}`,borderRadius:6,padding:"3px 6px",color:S.text,fontSize:11}}>{Object.keys(TRADE_RATES).map(t=><option key={t}>{t}</option>)}</select>)}{td(`£${rate}/hr`,{color:S.muted})}{td(ni(item.days,v=>updL(item.id,"days",v),52))}{td(ni(item.workers,v=>updL(item.id,"workers",v),48))}{td(fmt(rate*item.days*item.workers*8),{color:"#38bdf8",fontWeight:700,fontFamily:"monospace"})}{td(<XBtn onClick={()=>delL(item.id)}/>)}</tr>})}</tbody></table></div><div style={{marginTop:8,textAlign:"right",color:"#38bdf8",fontWeight:900,fontFamily:"monospace",fontSize:13}}>Total Labour: {fmt(costs.labour)}</div></Card>
+    <Card><SHead color="#a78bfa" action={<Btn small onClick={addM}>+ Add Item</Btn>}>Materials</SHead><div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}><thead><tr>{[th("Item"),th("Qty"),th("Unit Cost"),th("Subtotal"),th("")]}</tr></thead><tbody>{proj.materialItems.map(item=><tr key={item.id} style={{borderTop:`1px solid ${S.border}`}}>{td(<input value={item.name} onChange={e=>updM(item.id,"name",e.target.value)} style={{minWidth:130,background:S.surface,border:`1px solid ${S.border}`,borderRadius:6,padding:"3px 7px",color:S.text,fontSize:11,outline:"none"}}/>)}{td(ni(item.qty,v=>updM(item.id,"qty",v),62))}{td(ni(item.unitCost,v=>updM(item.id,"unitCost",v),70))}{td(fmt(item.qty*item.unitCost),{color:"#a78bfa",fontWeight:700,fontFamily:"monospace"})}{td(<XBtn onClick={()=>delM(item.id)}/>)}</tr>)}</tbody></table></div><div style={{marginTop:8,textAlign:"right",color:"#a78bfa",fontWeight:900,fontFamily:"monospace",fontSize:13}}>Total Materials: {fmt(costs.materials)}</div></Card>
+  </div>;
+}
+
+function TimelineView({isClient}){
+  const{proj,setProj}=useApp();
+  const[exp,setExp]=useState({ph1:true,ph2:true});
+  const[showG,setShowG]=useState(true);
+  const tog=id=>setExp(e=>({...e,[id]:!e[id]}));
+  const pdone=ph=>!ph.dependsOn.length||ph.dependsOn.every(did=>{const dep=proj.phases.find(p=>p.id===did);return dep&&dep.tasks.every(t=>t.status==="Complete")});
+  const updT=(phId,tid,f,v)=>setProj(p=>({...p,phases:p.phases.map(ph=>ph.id===phId?{...ph,tasks:ph.tasks.map(t=>t.id===tid?{...t,[f]:v}:t)}:ph)}));
+  const addT=phId=>setProj(p=>({...p,phases:p.phases.map(ph=>ph.id===phId?{...ph,tasks:[...ph.tasks,{id:Date.now(),title:"New task",status:"Not Started",assignee:"",due:""}]}:ph)}));
+  const delT=(phId,tid)=>setProj(p=>({...p,phases:p.phases.map(ph=>ph.id===phId?{...ph,tasks:ph.tasks.filter(t=>t.id!==tid)}:ph)}));
+  const all=proj.phases.flatMap(p=>p.tasks);const done=all.filter(t=>t.status==="Complete").length;
+  const st=new Date(proj.startDate),en=new Date(proj.endDate),sp=en-st;
+  const tp=Math.min(100,Math.max(0,(new Date()-st)/sp*100));
+  const tw=Math.round(sp/86400000/7);
+  const months=[];let d=new Date(st.getFullYear(),st.getMonth(),1);while(d<=en){months.push({label:d.toLocaleString("en-GB",{month:"short",year:"2-digit"}),pct:(d-st)/sp*100});d=new Date(d.getFullYear(),d.getMonth()+1,1);}
+  return<div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(110px,1fr))",gap:10,marginBottom:18}}>
+      <Stat label="Phases" value={proj.phases.length} color={S.text}/>
+      <Stat label="Tasks Done" value={`${done}/${all.length}`} color={S.green}/>
+      <Stat label="Duration" value={`${tw}w`} color={S.accent}/>
+      <Stat label="Progress" value={`${all.length?Math.round(done/all.length*100):0}%`} color={S.blue}/>
+    </div>
+    <div style={{marginBottom:10}}><Btn small onClick={()=>setShowG(!showG)}>{showG?"▲ Hide Gantt":"▼ Show Gantt"}</Btn></div>
+    {showG&&<Card style={{marginBottom:12,overflowX:"auto"}}><div style={{minWidth:440}}>
+      <div style={{display:"flex",justifyContent:"space-between",fontSize:11,color:S.muted,marginBottom:10}}><span>📅 {proj.startDate}</span><span>⏱ {tw} weeks</span><span>🏁 {proj.endDate}</span></div>
+      <div style={{position:"relative",height:15,marginLeft:88,marginBottom:7}}>{months.map((m,i)=><div key={i} style={{position:"absolute",left:`${m.pct}%`,fontSize:9,color:S.muted,transform:"translateX(-50%)",whiteSpace:"nowrap"}}>{m.label}</div>)}</div>
+      {proj.phases.map(ph=>{const dates=ph.tasks.filter(t=>t.due).map(t=>new Date(t.due));if(!dates.length)return null;const ear=new Date(Math.min(...dates)),lat=new Date(Math.max(...dates));const left=Math.max(0,(ear-st)/sp*100),width=Math.min((lat-ear)/sp*100+2,100-left);const dn=ph.tasks.filter(t=>t.status==="Complete").length;return<div key={ph.id} style={{display:"flex",alignItems:"center",gap:8,marginBottom:5}}><div style={{width:80,fontSize:10,color:"#94a3b8",fontWeight:600,textAlign:"right",flexShrink:0}}>{ph.name}</div><div style={{flex:1,position:"relative",height:20,background:S.surface,borderRadius:5}}><div style={{position:"absolute",left:`${left}%`,width:`${Math.max(width,2)}%`,top:0,height:"100%",background:ph.color+"33",border:`1px solid ${ph.color}88`,borderRadius:5,display:"flex",alignItems:"center",justifyContent:"center",fontSize:9,color:ph.color,fontWeight:800}}>{dn}/{ph.tasks.length}</div><div style={{position:"absolute",left:`${tp}%`,top:0,width:2,height:"100%",background:S.accent,opacity:0.9}}/></div></div>})}
+      <div style={{marginLeft:88,position:"relative",height:12,marginTop:2}}><div style={{position:"absolute",left:`${tp}%`,transform:"translateX(-50%)",fontSize:9,color:S.accent,fontWeight:800}}>TODAY</div></div>
+    </div></Card>}
+    {proj.phases.map(ph=>{const dn=ph.tasks.filter(t=>t.status==="Complete").length;const allDone=dn===ph.tasks.length;const blocked=!pdone(ph);return<div key={ph.id} style={{marginBottom:7}}>
+      <div onClick={()=>tog(ph.id)} style={{display:"flex",alignItems:"center",gap:10,cursor:"pointer",background:allDone?ph.color+"22":blocked?S.surface:S.card,border:`1px solid ${allDone?ph.color:S.border}`,borderRadius:exp[ph.id]?"9px 9px 0 0":9,padding:"10px 13px"}}>
+        <div style={{width:9,height:9,borderRadius:"50%",background:ph.color,flexShrink:0}}/>
+        <span style={{fontWeight:800,fontSize:13,color:S.text,flex:1}}>{ph.name}</span>
+        {ph.dependsOn.length>0&&<span style={{fontSize:10,color:S.muted,display:"none"}}>Needs: {ph.dependsOn.map(id=>proj.phases.find(p=>p.id===id)?.name).join(", ")}</span>}
+        {blocked&&<Tag color={S.muted}>Locked</Tag>}
+        {allDone&&<Tag color={ph.color}>Complete</Tag>}
+        <span style={{fontSize:10,color:S.muted}}>{dn}/{ph.tasks.length}</span>
+        <div style={{width:60}}><Bar pct={dn/ph.tasks.length*100} color={ph.color} h={4}/></div>
+        <span style={{color:S.muted,fontSize:11}}>{exp[ph.id]?"▲":"▼"}</span>
+      </div>
+      {exp[ph.id]&&<div style={{background:S.surface,border:`1px solid ${S.border}`,borderTop:"none",borderRadius:"0 0 9px 9px",padding:10,display:"flex",flexDirection:"column",gap:5}}>
+        {ph.tasks.map(task=>{const sm=STATUS_META[task.status]||STATUS_META["Not Started"];return<div key={task.id} style={{display:"grid",gridTemplateColumns:isClient?"1fr auto auto":"1fr auto auto auto auto",gap:6,alignItems:"center",background:S.card,borderRadius:6,padding:"7px 10px",border:`1px solid ${sm.color}33`}}>
+          {isClient?<span style={{fontSize:12,color:S.text}}>{task.title}</span>:<input value={task.title} onChange={e=>updT(ph.id,task.id,"title",e.target.value)} style={{background:"transparent",border:"none",color:S.text,fontSize:12,outline:"none",width:"100%"}}/>}
+          <Tag color={sm.color} bg={sm.bg}>{task.status}</Tag>
+          {!isClient&&<><select value={task.status} onChange={e=>updT(ph.id,task.id,"status",e.target.value)} style={{background:S.card,border:`1px solid ${S.border}`,borderRadius:5,padding:"2px 5px",color:S.text,fontSize:11}}>{Object.keys(STATUS_META).map(s=><option key={s}>{s}</option>)}</select><span style={{fontSize:10,color:S.muted,whiteSpace:"nowrap"}}>{task.due||"—"}</span><XBtn onClick={()=>delT(ph.id,task.id)}/></>}
+          {isClient&&<span style={{fontSize:10,color:S.muted}}>{task.due}</span>}
+        </div>})}
+        {!isClient&&<Btn small onClick={()=>addT(ph.id)} style={{alignSelf:"flex-start",marginTop:3}}>+ Add Task</Btn>}
+      </div>}
+    </div>})}
+  </div>;
+}
+
+function MessengerView(){
+  const{proj,user,sendMsg}=useApp();const[text,setText]=useState("");const bottomRef=useRef(null);const isClient=user?.role==="client";
+  useEffect(()=>bottomRef.current?.scrollIntoView({behavior:"smooth"}),[proj.messages]);
+  const go=()=>{if(!text.trim())return;sendMsg(text.trim());setText("")};
+  const fts=ts=>{const d=new Date(ts);return d.toLocaleDateString("en-GB",{day:"numeric",month:"short"})+" "+d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})};
+  return<div style={{display:"flex",flexDirection:"column",height:"calc(100vh - 200px)",minHeight:380}}>
+    <Card style={{flex:1,overflowY:"auto",padding:12,display:"flex",flexDirection:"column",gap:8}}>
+      {proj.messages.map(msg=>{const mine=isClient?msg.sender==="client":msg.sender!=="client";return<div key={msg.id} style={{display:"flex",gap:7,flexDirection:mine?"row-reverse":"row",alignItems:"flex-end"}}>
+        <Avatar initials={msg.senderName.split(" ").map(w=>w[0]).join("").slice(0,2)} color={msg.sender==="client"?S.blue:S.accent} size={26}/>
+        <div style={{maxWidth:"65%",display:"flex",flexDirection:"column",alignItems:mine?"flex-end":"flex-start",gap:2}}>
+          <div style={{fontSize:10,color:S.muted,fontWeight:600}}>{mine?"You":msg.senderName}</div>
+          <div style={{background:mine?S.accent:S.surface,color:mine?"#0b0e16":S.text,border:`1px solid ${mine?S.accent:S.border}`,borderRadius:mine?"13px 13px 3px 13px":"13px 13px 13px 3px",padding:"7px 11px",fontSize:13,lineHeight:1.5}}>{msg.text}</div>
+          <div style={{fontSize:10,color:S.muted}}>{fts(msg.ts)}</div>
+        </div>
+      </div>})}
+      {!proj.messages.length&&<div style={{flex:1,display:"flex",alignItems:"center",justifyContent:"center",color:S.muted,fontSize:13}}>No messages yet</div>}
+      <div ref={bottomRef}/>
+    </Card>
+    <div style={{marginTop:8,display:"flex",gap:8,alignItems:"flex-end"}}>
+      <textarea value={text} onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();go()}}} placeholder="Type a message… Enter to send" rows={2} style={{flex:1,background:S.surface,border:`1px solid ${S.border}`,borderRadius:9,padding:"9px 13px",color:S.text,fontSize:13,outline:"none",resize:"none",lineHeight:1.5,fontFamily:"inherit"}}/>
+      <Btn variant="primary" onClick={go} disabled={!text.trim()} style={{height:52,padding:"0 18px"}}>Send ↑</Btn>
+    </div>
+  </div>;
+}
+
+function HolidayView({isClient}){
+  const{proj,addHol,remHol}=useApp();const[show,setShow]=useState(false);const[form,setForm]=useState({label:"",start:"",end:"",party:isClient?"client":"builder"});
+  const setF=(k,v)=>setForm(f=>({...f,[k]:v}));
+  const go=()=>{if(!form.label||!form.start||!form.end)return;addHol(form);setForm({label:"",start:"",end:"",party:isClient?"client":"builder"});setShow(false)};
+  const PM={builder:{color:"#f59e0b",label:"Builder"},client:{color:S.blue,label:"Client"},both:{color:S.green,label:"Both"}};
+  const sorted=[...proj.holidays].sort((a,b)=>new Date(a.start)-new Date(b.start));
+  return<div>
+    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:14}}>
+      <Stat label="Builder Absences" value={sorted.filter(h=>h.party==="builder"||h.party==="both").length} color="#f59e0b"/>
+      <Stat label="Client Absences" value={sorted.filter(h=>h.party==="client"||h.party==="both").length} color={S.blue}/>
+    </div>
+    <Card style={{marginBottom:12}}><SHead action={<Btn small onClick={()=>setShow(true)}>+ Add</Btn>}>Planned Absences</SHead>
+      <div style={{display:"flex",flexDirection:"column",gap:6}}>
+        {!sorted.length&&<div style={{color:S.muted,fontSize:12,textAlign:"center",padding:"14px 0"}}>No absences planned yet</div>}
+        {sorted.map(h=>{const pm=PM[h.party];const nights=Math.round((new Date(h.end)-new Date(h.start))/86400000);return<div key={h.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",background:S.surface,borderRadius:7,padding:"8px 11px",border:`1px solid ${pm.color}33`}}>
+          <div style={{display:"flex",gap:9,alignItems:"center"}}><span style={{fontSize:15}}>🏖</span><div><div style={{fontSize:12,fontWeight:700,color:S.text}}>{h.label}</div><div style={{fontSize:10,color:S.muted}}>{h.start} → {h.end}{nights>0?` · ${nights} night${nights!==1?"s":""}`:""}</div></div></div>
+          <div style={{display:"flex",gap:7,alignItems:"center"}}><Tag color={pm.color}>{pm.label}</Tag><XBtn onClick={()=>remHol(h.id)}/></div>
+        </div>})}
+      </div>
+    </Card>
+    {show&&<Modal title="Add Absence" onClose={()=>setShow(false)} width={400}><div style={{display:"flex",flexDirection:"column",gap:12}}>
+      <Inp label="Description" value={form.label} onChange={v=>setF("label",v)}/>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}><Inp label="Start" value={form.start} onChange={v=>setF("start",v)} type="date"/><Inp label="End" value={form.end} onChange={v=>setF("end",v)} type="date"/></div>
+      {!isClient&&<div><label style={{display:"block",fontSize:10,color:S.muted,fontWeight:700,textTransform:"uppercase",marginBottom:5}}>Party</label><select value={form.party} onChange={e=>setF("party",e.target.value)} style={{width:"100%",background:S.surface,border:`1px solid ${S.border}`,borderRadius:8,padding:"8px 11px",color:S.text,fontSize:14,outline:"none"}}><option value="builder">Builder</option><option value="client">Client</option><option value="both">Both</option></select></div>}
+      <Btn variant="primary" onClick={go}>Add Absence</Btn>
+    </div></Modal>}
+  </div>;
+}
+
+function DocsView(){
+  const{proj,setProj,user,signDoc}=useApp();const isClient=user?.role==="client";const isBuilder=user?.role!=="client";
+  const[sigDoc,setSigDoc]=useState(null);const[addShow,setAddShow]=useState(false);
+  const[form,setForm]=useState({name:"",type:"Report",date:new Date().toISOString().slice(0,10)});
+  const setF=(k,v)=>setForm(f=>({...f,[k]:v}));
+  const addDoc=()=>{if(!form.name)return;setProj(p=>({...p,documents:[...p.documents,{...form,id:Date.now(),signed:false,size:"—"}]}));setAddShow(false);setForm({name:"",type:"Report",date:new Date().toISOString().slice(0,10)})};
+  const delDoc=id=>setProj(p=>({...p,documents:p.documents.filter(d=>d.id!==id)}));
+  const groups=Object.entries(proj.documents.reduce((g,d)=>({...g,[d.type]:[...(g[d.type]||[]),d]}),{}));
+  const pend=proj.documents.filter(d=>d.requiresSignature&&!d.signed).length;
+  return<div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(110px,1fr))",gap:10,marginBottom:14}}>
+      <Stat label="Total Docs" value={proj.documents.length} color={S.text}/>
+      <Stat label="Signed" value={proj.documents.filter(d=>d.signed).length} color={S.green}/>
+      <Stat label="Awaiting Sig" value={pend} color={pend>0?S.red:S.muted}/>
+    </div>
+    {isBuilder&&<div style={{marginBottom:10}}><Btn onClick={()=>setAddShow(true)}>+ Upload Document</Btn></div>}
+    {groups.map(([type,docs])=><Card key={type} style={{marginBottom:9}}><SHead color={DOC_COLORS[type]||S.accent}>{type}</SHead><div style={{display:"flex",flexDirection:"column",gap:5}}>
+      {docs.map(doc=><div key={doc.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",background:S.surface,borderRadius:7,padding:"8px 11px",border:`1px solid ${(DOC_COLORS[type]||S.accent)}33`}}>
+        <div style={{display:"flex",alignItems:"center",gap:9,flex:1}}><span style={{fontSize:16}}>📄</span><div style={{flex:1}}><div style={{fontSize:12,fontWeight:700,color:S.text}}>{doc.name}</div><div style={{fontSize:10,color:S.muted}}>{doc.date} · {doc.size}</div>{doc.signed&&<div style={{fontSize:10,color:S.green,marginTop:1}}>✓ Signed by {doc.signedBy} on {doc.signedDate}</div>}</div></div>
+        <div style={{display:"flex",gap:6,alignItems:"center",flexShrink:0}}>
+          {doc.requiresSignature&&!doc.signed&&<Btn small variant="primary" onClick={()=>setSigDoc(doc)}>✍️ Sign</Btn>}
+          {doc.signed&&<Tag color={S.green}>Signed</Tag>}
+          <Btn small onClick={()=>{}}>View</Btn>
+          {isBuilder&&<XBtn onClick={()=>delDoc(doc.id)}/>}
+        </div>
+      </div>)}
+    </div></Card>)}
+    {sigDoc&&<Modal title={`Sign: ${sigDoc.name}`} onClose={()=>setSigDoc(null)} width={440}><SignFlow doc={sigDoc} onDone={()=>setSigDoc(null)}/></Modal>}
+    {addShow&&<Modal title="Upload Document" onClose={()=>setAddShow(false)} width={380}><div style={{display:"flex",flexDirection:"column",gap:12}}>
+      <Inp label="Document Name" value={form.name} onChange={v=>setF("name",v)}/>
+      <div><label style={{display:"block",fontSize:10,color:S.muted,fontWeight:700,textTransform:"uppercase",marginBottom:5}}>Type</label><select value={form.type} onChange={e=>setF("type",e.target.value)} style={{width:"100%",background:S.surface,border:`1px solid ${S.border}`,borderRadius:8,padding:"8px 11px",color:S.text,fontSize:14,outline:"none"}}>{Object.keys(DOC_COLORS).map(t=><option key={t}>{t}</option>)}</select></div>
+      <Inp label="Date" value={form.date} onChange={v=>setF("date",v)} type="date"/>
+      <Btn variant="primary" onClick={addDoc}>Add Document</Btn>
+    </div></Modal>}
+  </div>;
+}
+
+function SignFlow({doc,onDone}){
+  const{user,signDoc}=useApp();const[agreed,setAgreed]=useState(false);const[done,setDone]=useState(false);
+  const go=()=>{signDoc(doc.id);setDone(true);setTimeout(onDone,1500)};
+  if(done)return<div style={{textAlign:"center",padding:"20px 0"}}><div style={{fontSize:40,marginBottom:8}}>✅</div><div style={{color:S.green,fontWeight:800,fontSize:14}}>Signed successfully!</div><div style={{color:S.muted,fontSize:11,marginTop:5}}>Signed by {user?.name}</div></div>;
+  return<div style={{display:"flex",flexDirection:"column",gap:12}}>
+    <div style={{background:S.surface,borderRadius:8,padding:13,fontSize:12,color:S.muted,lineHeight:1.7}}>By signing this document, you confirm you have read and agree to all terms in <strong style={{color:S.text}}>{doc.name}</strong>. This is a legally binding electronic signature.</div>
+    <div style={{display:"flex",alignItems:"center",gap:9,cursor:"pointer"}} onClick={()=>setAgreed(!agreed)}><div style={{width:20,height:20,borderRadius:5,border:`2px solid ${agreed?S.accent:S.border}`,background:agreed?S.accent:"transparent",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>{agreed&&<span style={{color:"#0b0e16",fontSize:12,fontWeight:900}}>✓</span>}</div><span style={{fontSize:12,color:S.text}}>I confirm I have read this document and agree to its terms</span></div>
+    <div style={{borderTop:`1px solid ${S.border}`,paddingTop:10,fontSize:12}}><div style={{color:S.muted,marginBottom:3}}>Signing as:</div><div style={{fontWeight:700,color:S.text}}>{user?.name}</div><div style={{color:S.muted}}>{user?.email} · {new Date().toLocaleDateString("en-GB")}</div></div>
+    <Btn variant="primary" onClick={go} disabled={!agreed} style={{width:"100%"}}>✍️ Sign Document</Btn>
+  </div>;
+}
+
+function ContactsView(){
+  const{proj}=useApp();const RC={"Main Contractor":S.accent,"Client":S.blue,"Architect":"#a78bfa","Structural Engineer":"#34d399"};
+  return<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(240px,1fr))",gap:12}}>
+    {Object.values(proj.contacts).filter(Boolean).map((c,i)=>{const col=RC[c.role]||S.accent;const ini=c.name.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();return<Card key={i}><div style={{display:"flex",gap:11,alignItems:"flex-start",marginBottom:11}}><Avatar initials={ini} color={col} size={40}/><div><div style={{fontWeight:800,fontSize:13,color:S.text}}>{c.name}</div>{c.company&&<div style={{fontSize:11,color:S.muted}}>{c.company}</div>}<span style={{fontSize:10,fontWeight:700,padding:"2px 7px",borderRadius:20,color:col,background:col+"22",border:`1px solid ${col}44`,marginTop:3,display:"inline-block"}}>{c.role}</span></div></div><div style={{display:"flex",flexDirection:"column",gap:5}}>{[["📞",c.phone],["✉️",c.email],["📍",c.address]].filter(([,v])=>v).map(([ic,vl])=><div key={ic} style={{display:"flex",gap:7,fontSize:11}}><span style={{color:S.muted,flexShrink:0}}>{ic}</span><span style={{color:S.text}}>{vl}</span></div>)}</div></Card>})}
+  </div>;
+}
+
+function AppShell(){
+  const{user,logout,proj,unread,setPage}=useApp();
+  const[view,setView]=useState("timeline");
+  const costs=useMemo(()=>calcCosts(proj),[proj]);
+  const isClient=user?.role==="client";const isAdmin=user?.role==="admin";
+  const all=proj.phases.flatMap(p=>p.tasks);const dn=all.filter(t=>t.status==="Complete").length;
+  const NAV=[
+    ...(isClient?[{id:"info",l:"Overview",ic:"🏠"}]:[{id:"info",l:"Project",ic:"🏠"}]),
+    {id:"timeline",l:"Timeline",ic:"📅"},{id:"docs",l:"Documents",ic:"📁"},
+    {id:"messages",l:"Messages",ic:"💬",badge:unread},
+    {id:"holidays",l:"Holidays",ic:"🏖"},{id:"contacts",l:"Contacts",ic:"📞"},
+    ...(!isClient?[{id:"estimate",l:"Estimate",ic:"💷"}]:[])
+  ];
+  const rc=isClient?S.blue:isAdmin?"#a78bfa":S.accent;
+  const ini=user.name.split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase();
+  return<div style={{minHeight:"100vh",background:S.bg}}>
+    <header style={{background:"#0d1019",borderBottom:`1px solid ${S.border}`,padding:"0 14px",display:"flex",alignItems:"center",justifyContent:"space-between",height:50,position:"sticky",top:0,zIndex:100,gap:6,flexWrap:"wrap"}}>
+      <div style={{display:"flex",alignItems:"center",gap:7}}><div style={{width:26,height:26,background:S.accent,borderRadius:6,display:"flex",alignItems:"center",justifyContent:"center",fontSize:13}}>🏗</div><span style={{fontWeight:900,fontSize:13,color:S.text}}>Pocket Builder</span></div>
+      <nav style={{display:"flex",gap:1,flexWrap:"wrap"}}>{NAV.map(n=><button key={n.id} onClick={()=>setView(n.id)} style={{padding:"4px 9px",borderRadius:6,fontWeight:700,fontSize:11,cursor:"pointer",background:view===n.id?S.accent:"transparent",color:view===n.id?"#0b0e16":S.muted,border:"none",display:"flex",alignItems:"center",gap:3}}><span>{n.ic}</span><span>{n.l}</span>{n.badge>0&&<Badge count={n.badge}/>}</button>)}</nav>
+      <div style={{display:"flex",gap:7,alignItems:"center"}}><Avatar initials={ini} color={rc} size={28}/><div style={{display:"none"}}><div style={{fontSize:11,fontWeight:700,color:S.text}}>{user.name}</div></div><button onClick={logout} style={{padding:"3px 7px",background:S.surface,border:`1px solid ${S.border}`,borderRadius:5,color:S.muted,fontSize:10,fontWeight:700,cursor:"pointer"}}>Sign out</button></div>
+    </header>
+    <div style={{background:"#0f1320",borderBottom:`1px solid ${S.border}`,padding:"9px 14px",display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:8}}>
+      <div><div style={{fontSize:15,fontWeight:900,color:S.text}}>{proj.name}</div><div style={{fontSize:10,color:S.muted}}>{proj.client} · {proj.address}</div></div>
+      <div style={{display:"flex",gap:16}}>
+        {!isClient&&<div style={{textAlign:"center"}}><div style={{fontSize:9,color:S.muted,textTransform:"uppercase",letterSpacing:"0.08em"}}>Total Cost</div><div style={{fontWeight:900,color:S.accent,fontFamily:"monospace",fontSize:13}}>{fmt(costs.total)}</div></div>}
+        <div style={{textAlign:"center"}}><div style={{fontSize:9,color:S.muted,textTransform:"uppercase",letterSpacing:"0.08em"}}>Progress</div><div style={{fontWeight:900,color:S.green,fontFamily:"monospace",fontSize:13}}>{all.length?Math.round(dn/all.length*100):0}%</div></div>
+        <div style={{textAlign:"center"}}><div style={{fontSize:9,color:S.muted,textTransform:"uppercase",letterSpacing:"0.08em"}}>End Date</div><div style={{fontWeight:900,color:S.text,fontFamily:"monospace",fontSize:13}}>{proj.endDate}</div></div>
+      </div>
+    </div>
+    {isClient&&<div style={{background:"#1a2d4a",borderBottom:"1px solid #3b82f644",padding:"6px 14px",display:"flex",alignItems:"center",gap:7}}><span style={{fontWeight:700,color:S.blue,fontSize:11}}>👤 Client Portal</span><span style={{fontSize:11,color:"#94a3b8"}}>— Welcome, {proj.client}. Read-only view.</span></div>}
+    <main style={{maxWidth:940,margin:"0 auto",padding:"16px 14px"}}>
+      {view==="info"&&<InfoView isClient={isClient}/>}
+      {view==="estimate"&&!isClient&&<EstimateView/>}
+      {view==="timeline"&&<TimelineView isClient={isClient}/>}
+      {view==="docs"&&<DocsView/>}
+      {view==="messages"&&<MessengerView/>}
+      {view==="holidays"&&<HolidayView isClient={isClient}/>}
+      {view==="contacts"&&<ContactsView/>}
+    </main>
+  </div>;
+}
+
+function App(){
+  const{page}=useApp();
+  if(page==="marketing")return<Marketing/>;
+  if(page==="login")return<Login/>;
+  return<AppShell/>;
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<AppProvider><App/></AppProvider>);
+</script>
+</body>
+</html>
